@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
-import { mkdtemp, writeFile, mkdir, readFile, rm, cp } from 'node:fs/promises';
+import { mkdtemp, writeFile, mkdir, readFile, rm, cp, symlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -102,4 +102,13 @@ test('one instance cannot use its control credential to prompt another workspace
   const ctx={sessionQuery:{observeSession:async()=>({header:{cwd:'/other'},[Symbol.dispose]:()=>released++})},sessionController:{prompt:async()=>prompts++}};
   await assert.rejects(dispatch(ctx,'session.prompt',{sessionId:'qq-full-'+'f'.repeat(32)}, {},{cwd:'/own'}),/invalid-qq-session-owner/);
   assert.equal(released,1);assert.equal(prompts,0);
+});
+
+test('status CLI follows the package symlink installed by an isolated package manager', async t=>{
+  const tmp=await mkdtemp(join(tmpdir(),'qq-cli-'));t.after(()=>rm(tmp,{recursive:true,force:true}));
+  const entry=join(tmp,'status.mjs'),root=join(tmp,'root');
+  await symlink(new URL('./status.mjs',import.meta.url),entry);
+  const {stdout}=await exec(process.execPath,[entry,root]);
+  assert.deepEqual(JSON.parse(stdout),{ directory:root, configured:false, lastState:null, updatedAt:null, active:0, queued:0 });
+  assert.equal(existsSync(root),false);
 });

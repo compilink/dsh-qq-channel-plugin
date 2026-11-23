@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -24,7 +24,7 @@ export function usage(root) {
     queued: queue.filter(row => ['queued','preparing','running'].includes(row.state)).length,
   };
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const root = resolve(process.argv[2] || defaultDataRoot());
   for (const dir of instanceDirectories(root)) {
     const ready = existsSync(join(dir, 'credentials.json')) && existsSync(join(dir, 'channel-config.json'));
