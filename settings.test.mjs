@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { createInstance, mountSettings, statusRows } from './settings.mjs';
+import { instanceConfig } from './index.mjs';
+
+test('settings setup makes a new private instance and will never replace a saved account', async t => {
+  const tmp = mkdtempSync(join(tmpdir(),'qq-panel-'));
+  t.after(()=>rmSync(tmp,{recursive:true,force:true}));
+  const before = process.env.DSH_HOME; process.env.DSH_HOME = join(tmp,'home');
+  t.after(()=>{if(before===undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME=before;});
+  const preset = join(tmp,'preset.yml'); writeFileSync(preset,'[]');
+  const root = join(tmp,'instances-root');
+  const catalog = new Map([['standard',preset]]);
+  const input = {instance:'team',groups:['g1'],privateChat:false,appId:'fake-1',appSecret:'synthetic',preset:'standard'};
+  for(const bad of [{instance:'../outside'},{groups:[],privateChat:false},{groups:['*']},{preset:'../../file'}]) {
+    await assert.rejects(createInstance(root,{...input,...bad},catalog));
+  }
+  await createInstance(root,input,catalog);
+  const dir=join(root,'instances','team');
+  assert.equal(instanceConfig(dir).appId,'fake-1');
+  assert.equal(statSync(join(dir,'credentials.json')).mode & 0o777,0o600);
+  const cfg=JSON.parse(readFileSync(join(dir,'channel-config.json'),'utf8'));
+  assert.equal(cfg.cwd,join(tmp,'home','workspace','qq-team'));
+  assert.equal(cfg.presetPath,preset);
+  assert.match(cfg.presetSha256,/^[a-f0-9]{64}$/u);
+  await assert.rejects(createInstance(root,{...input,appSecret:'ignored'},catalog),/名称已使用/);
+  await assert.rejects(createInstance(root,{...input,instance:'two'},catalog),/已经配置/);
+  assert.equal(existsSync(join(root,'instances','two')),false);
+  const saved=readFileSync(join(dir,'credentials.json'),'utf8');
+  assert.equal(JSON.parse(saved).appSecret,'synthetic');
+  writeFileSync(join(dir,'connection-status.json'),JSON.stringify({state:'online',time:'2020-01-01T00:00:00Z'}));
+  const current = new Map([[dir,{gateway:{state:{pid:987,active:0,startedAt:Date.now()}}}]]);
+  assert.equal(statusRows(root,current,new Map())[0].state,'starting');
+  const rows=statusRows(root,new Map(),new Map()); assert.equal(rows[0].state,'offline');
+  assert.ok(!JSON.stringify(rows).includes('synthetic'));
+});
+
+test('Web and authenticated desktop Host can read settings; requests with cross-site or insufficient authority cannot', async t=>{
+  const root=mkdtempSync(join(tmpdir(),'qq-control-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const owner={principal:{kind:'owner'}};
+  const desktop = {principal:{kind:'owner'}};
+  const api = {principal:{kind:'owner'}};
+  const browserCookie = 'dsh-auth-'+'a'.repeat(43)+'=v1.'+'b'.repeat(14)+'.'+'c'.repeat(43);
+  const desktopCookie = 'dsh-desktop-session='+'d'.repeat(43);
+  const apiCookie = browserCookie.replace('=v1.','=v2.');
+  let peer=owner; let route;
+  const authenticate = ({headers}) => ({peer:headers.cookie===browserCookie ? owner : headers.cookie===desktopCookie ? desktop : undefined});
+  const ctx={get:key=>key==='connection.authentication'?{authenticate}:undefined,connection:{admit(){return {peer};}},webServer:{protocol:'http:',register(value){route=value;return ()=>{};}},effect:fn=>fn()};
+  mountSettings(ctx,root,new Map(),new Map(),async()=>{});
+  const server=createServer(route.handler);server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>server.close());
+  const url='http://127.0.0.1:'+server.address().port+'/local/qq-channel/settings';
+  const headers={cookie:browserCookie,'x-dsh-qq-settings':'1'};
+  const read=async(extra={})=>(await fetch(url,{headers:{...headers,...extra}})).status;
+  assert.equal(await read(),200);
+  assert.equal(await read({origin:new URL(url).origin}),200);
+  assert.equal(await read({origin:'https://other.example'}),403);
+  assert.equal(await read({'sec-fetch-site':'cross-site'}),403);
+  assert.equal(await read({'x-dsh-qq-settings':''}),403);
+  peer=desktop; assert.equal(await read({cookie:desktopCookie}),200);
+  peer=api; assert.equal(await read({cookie:apiCookie}),403);
+  assert.equal(await read({cookie:apiCookie+'; '+desktopCookie}),403);
+  assert.equal(await read({cookie:browserCookie.replace(/c$/,'x')}),403);
+  peer={principal:{kind:'agent'}};assert.equal(await read(),403);
+  peer=undefined;assert.equal(await read(),403);
+});

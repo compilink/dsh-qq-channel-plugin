@@ -1,18 +1,22 @@
 # QQ 机器人通道 · DeepSeek Harness
 
-把 QQ 群聊和私聊接入 DeepSeek Harness（DSH）。用户可以在获准的群里 @机器人，或在已启用的私聊里提交任务、选择模型、上传附件并收取结果文件。一个 Web profile 可托管多个机器人，每个账号使用独立的 Node 网关进程和数据目录，DSH 提供会话、工作区和模型目录。
+把 QQ 群聊和私聊接入 DeepSeek Harness（DSH）。用户可以在获准的群里 @机器人，或在已启用的私聊里提交任务、选择模型、上传附件并收取结果文件。同一个 DSH profile 可托管多个机器人，每个账号使用独立的 Node 网关进程和数据目录，DSH 提供会话、工作区和模型目录。
 
 ## 在线安装
 
-公开版本 `v0.1.0` 针对 DSH Web `0.2.2-rc.1` 的会话与工作区接口，要求 Node.js 22.19 或更高版本。安装包已包含 QQ 网关及运行依赖。下载与校验文件见 [v0.1.0 Release](https://github.com/compilink/dsh-qq-channel-plugin/releases/tag/v0.1.0)。
+版本 `v0.1.1` 面向 DSH Web 与官方 macOS 桌面客户端的共享设置界面，要求 Node.js 22.19 或更高版本。安装包已包含 QQ 网关及运行依赖。下载与校验文件见 [v0.1.1 Release](https://github.com/compilink/dsh-qq-channel-plugin/releases/tag/v0.1.1)。
 
 ```sh
-dsh plugin --profile web add --ignore-scripts https://github.com/compilink/dsh-qq-channel-plugin/releases/download/v0.1.0/dsh-bundle-qq-channel.tgz
+dsh plugin --profile web add --ignore-scripts https://github.com/compilink/dsh-qq-channel-plugin/releases/download/v0.1.1/dsh-bundle-qq-channel.tgz
 ```
 
 重启 Web 服务或应用插件更新。DSH 加载插件后会扫描实例目录，默认每 10 秒发现新实例。新安装请先配置一个机器人。已有旧版独立网关的部署请先阅读下方迁移步骤，确保同一账号只有一个网关。
 
+在官方 macOS 客户端的「插件 → 添加插件」粘贴同一发行包地址，安装到桌面 profile 后在该应用启用。请勿让桌面和 Docker 同时连接同一个 QQ 账号。
+
 ## 配置新账号
+
+在「设置 → QQ 机器人通道」查看已有实例的连接报告、工作区、会话预设和队列。点「添加机器人」，输入新实例名称、AppID 和 AppSecret，选择已安装的内置预设，指定允许的群或启用私聊。「保存并连接」会创建独立的实例目录和工作区，并从本机可用端口中选取一个供网关使用。已有实例和凭据保持原样，面板不回显已保存的密钥。自定义工作区、预设文件和控制端口可用下方命令指定。
 
 在运行 DSH 的同一环境内执行初始化命令。准备仅本机用户可读取的 JSON 文件，提供腾讯 QQ 机器人开放平台发放的 `appId`、`appSecret` 两个字符串字段。选择该机器人实际启用的群或私聊范围。QQ 中被允许发起任务的用户将可以使用该 DSH 预设所允许的模型和工具。
 

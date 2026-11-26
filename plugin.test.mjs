@@ -63,7 +63,7 @@ test('isolated gateway crash restarts it once; disposal cancels future restarts'
 test('install discovers new instances, reuses data, keeps tokens local and stops the second gateway on unload',async t=>{
   const tmp=await mkdtemp(join(tmpdir(),'qq-bundle-'));t.after(()=>rm(tmp,{recursive:true,force:true}));
   const pkg=join(tmp,'pkg'), root=join(tmp,'state'); await mkdir(pkg);
-  for (const f of ['index','status','supervisor','channel','routing','session-control','files','connection','text','delivery','policy','queue','inbox','progress','commands']) {
+  for (const f of ['index','settings','instance-setup','status','supervisor','channel','routing','session-control','files','connection','text','delivery','policy','queue','inbox','progress','commands']) {
     await cp(new URL('./'+f+'.mjs',import.meta.url),join(pkg,f+'.mjs'));
   }
   const sdk=join(pkg,'node_modules','@tencent-connect','qqbot-nodejs');await mkdir(sdk,{recursive:true});

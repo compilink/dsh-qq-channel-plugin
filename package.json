@@ -1,12 +1,13 @@
 {
   "name": "dsh-bundle-qq-channel",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "QQ Bot gateways and session controls for DeepSeek Harness",
   "type": "module",
   "main": "./index.mjs",
   "exports": {
-    ".": "./index.mjs"
+    ".": "./index.mjs",
+    "./client": "./client.js"
   },
   "repository": {
     "type": "git",
@@ -21,10 +22,19 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
     }
   },
   "files": [
     "index.mjs",
+    "settings.mjs",
+    "client.js",
+    "instance-setup.mjs",
     "supervisor.mjs",
     "setup.mjs",
     "cordis.patch.yml",

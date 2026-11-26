@@ -9,7 +9,7 @@ export function defaultDataRoot() {
 export function instanceDirectories(root) {
   const path = join(root, 'instances');
   const children = existsSync(path) ? readdirSync(path, { withFileTypes: true })
-    .filter(d => d.isDirectory()).map(d => join(path, d.name)).sort() : [];
+    .filter(d => d.isDirectory() && !d.name.startsWith('.qq-setup-')).map(d => join(path, d.name)).sort() : [];
   return [root, ...children];
 }
 function read(root, name, missing) {

@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
-import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync, existsSync, readFileSync, writeFileSync, linkSync, unlinkSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { prepareInstance } from './instance-setup.mjs';
 import { join, resolve, isAbsolute } from 'node:path';
 import { defaultDataRoot } from './status.mjs';
 
@@ -29,27 +29,6 @@ const credentials = values['credentials-stdin'] ? (() => {
     throw new Error('Expected nonempty appId and appSecret strings');
   return {appId:parsed.appId,appSecret:parsed.appSecret};
 })() : null;
-const presetPath = values['preset-file'];
-const presetSha256 = createHash('sha256').update(readFileSync(presetPath)).digest('hex');
-const config = {rpcTransport:'local-control', controlUrl:'http://127.0.0.1:'+values.port, preset:values.preset || 'standard', presetPath, presetSha256,
-  cwd:values.workspace, workspaceTitle:values.instance ? 'QQ '+values.instance : 'QQ', allowedGroups:values.group || [],
-  privateChat:values.private===true, groupSessionMode:'member', pollMs:1500, dedupLimit:1000, maxInputChars:8000,
-  maxReplyChars:3500, maxReplyBytes:3500, textIntervalMs:4000, maxConcurrent:2,
-  connection:{tickMs:10000,staleMs:120000,recoverMs:180000},
-  progress:{heartbeatMs:300000,stageIntervalMs:60000,tickMs:1000},
-  files:{maxBytes:52428800,downloadTimeoutMs:30000,maxRedirects:3,allowedHosts:['qq.com','qpic.cn','gtimg.cn','idqqimg.com']}};
-process.umask(0o077);
-mkdirSync(dir,{recursive:true, mode:0o700});
-mkdirSync(config.cwd,{recursive:true, mode:0o700});
-function createMissing(name, data) {
-  const target = join(dir,name);
-  if (existsSync(target)) return;
-  const temp = join(dir,'.setup-'+randomBytes(16).toString('hex'));
-  writeFileSync(temp,data,{flag:'wx',mode:0o600});
-  try { try { linkSync(temp,target); } catch (e) { if (e.code !== 'EEXIST') throw e; } }
-  finally { unlinkSync(temp); }
-}
-createMissing('control-token', randomBytes(32).toString('hex')+'\n');
-createMissing('channel-config.json', JSON.stringify(config,null,2)+'\n');
-if (credentials) createMissing('credentials.json',JSON.stringify(credentials)+'\n');
+prepareInstance({dir, workspace:values.workspace, presetPath:values['preset-file'], preset:values.preset || 'standard',
+  port:values.port, instance:values.instance, groups:values.group || [], privateChat:values.private===true, credentials});
 console.log('QQ instance directory: '+dir);
